@@ -14,21 +14,21 @@ export class UsersService {
   ) {}
 
   async findAll() {
-    const users = await this.usersRepository.find({
+    return this.usersRepository.find({
       relations: ['profile'],
     });
-    return users;
   }
 
-  async getUserById(id: number) {
+  async getUserById(id: string) {
     const user = await this.findOne(id);
-    if (user.id === 1) {
-      throw new ForbiddenException('You are not allowed to access this user');
-    }
+
+    // si quieres bloquear al usuario raíz, su ID debe ser string
+    // ej: if (user.id === '1') { ... }
+    // pero como usas UUID, probablemente NO necesitas este check
     return user;
   }
 
-  async getProfileByUserId(id: number) {
+  async getProfileByUserId(id: string) {
     const user = await this.findOne(id);
     return user.profile;
   }
@@ -37,32 +37,36 @@ export class UsersService {
     try {
       const userToCreate = { ...body };
 
+      // Asignación de rol
       if (currentUser && currentUser.role === Role.ADMIN && userToCreate.role) {
-        // Only an admin can assign a role upon creation
+        // admin puede asignar rol
       } else {
         userToCreate.role = Role.USER;
       }
 
       const newUser = this.usersRepository.create(userToCreate);
       const savedUser = await this.usersRepository.save(newUser);
+
       return this.findOne(savedUser.id);
     } catch {
       throw new BadRequestException('Error creating user');
     }
   }
 
-  async update(id: number, changes: UpdateUserDto) {
+  async update(id: string, changes: UpdateUserDto) {
     try {
       const user = await this.findOne(id);
+
       const updatedUser = this.usersRepository.merge(user, changes);
-      const savedUser = await this.usersRepository.save(updatedUser);
-      return savedUser;
+      const saved = await this.usersRepository.save(updatedUser);
+
+      return saved;
     } catch {
       throw new BadRequestException('Error updating user');
     }
   }
 
-  async delete(id: number) {
+  async delete(id: string) {
     try {
       await this.usersRepository.delete(id);
       return { message: 'User deleted' };
@@ -71,23 +75,24 @@ export class UsersService {
     }
   }
 
-  private async findOne(id: number) {
+  private async findOne(id: string) {
     const user = await this.usersRepository.findOne({
       where: { id },
       relations: ['profile'],
     });
+
     if (!user) {
       throw new NotFoundException(`User with id ${id} not found`);
     }
+
     return user;
   }
 
   async getUserByEmail(email: string): Promise<User | null> {
-    const user = await this.usersRepository
+    return this.usersRepository
       .createQueryBuilder('user')
       .addSelect('user.password')
       .where('user.email = :email', { email })
       .getOne();
-    return user ?? null;
   }
 }

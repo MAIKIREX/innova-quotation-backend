@@ -1,5 +1,15 @@
-import { IsEmail, IsNotEmpty, IsOptional, IsString, MinLength } from 'class-validator';
+import { Type } from 'class-transformer';
+import {
+  IsEmail,
+  IsEnum,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  MinLength,
+  ValidateNested,
+} from 'class-validator';
 import { CreateProfileDto } from './create-profile.dto';
+import { Role } from '../../../core/auth/models/roles.model';
 
 export class CreateUserDto {
   @IsEmail()
@@ -9,9 +19,11 @@ export class CreateUserDto {
   @IsNotEmpty()
   @MinLength(8)
   readonly password: string;
+  @ValidateNested()
+  @Type(() => CreateProfileDto)
   @IsNotEmpty()
   readonly profile: CreateProfileDto;
-  @IsString()
+  @IsEnum(Role)
   @IsOptional()
-  readonly role?: string;
+  readonly role?: Role;
 }

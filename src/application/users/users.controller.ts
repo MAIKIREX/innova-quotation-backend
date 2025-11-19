@@ -4,7 +4,7 @@ import {
   Delete,
   Get,
   Param,
-  ParseIntPipe,
+  ParseUUIDPipe,
   Patch,
   Post,
   Put,
@@ -33,13 +33,13 @@ export class UsersController {
 
   @Get(':id')
   @Roles(Role.ADMIN)
-  findUser(@Param('id', ParseIntPipe) id: number) {
+  findUser(@Param('id', ParseUUIDPipe) id: string) {
     return this.usersService.getUserById(id);
   }
 
   @Get(':id/profile')
   @Roles(Role.ADMIN)
-  getProfile(@Param('id', ParseIntPipe) id: number) {
+  getProfile(@Param('id', ParseUUIDPipe) id: string) {
     return this.usersService.getProfileByUserId(id);
   }
 
@@ -51,14 +51,16 @@ export class UsersController {
 
   @Delete(':id')
   @Roles(Role.ADMIN)
-  deleteUser(@Param('id', ParseIntPipe) id: number) {
+  deleteUser(@Param('id', ParseUUIDPipe) id: string) {
     return this.usersService.delete(id);
   }
 
   @Put(':id')
   @Roles(Role.ADMIN)
-  updateUser(@Param('id', ParseIntPipe) id: number, @Body() changes: UpdateUserDto) {
+  updateUser(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() changes: UpdateUserDto,
+  ) {
     return this.usersService.update(id, changes);
   }
 }
-

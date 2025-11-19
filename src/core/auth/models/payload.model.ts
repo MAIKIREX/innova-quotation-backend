@@ -1,4 +1,4 @@
 export interface Payload {
-  sub: number;
+  sub: string;
   role: string;
 }
