@@ -12,10 +12,12 @@ import {
 import * as path from 'path';
 import { promises as fs } from 'fs';
 import * as puppeteer from 'puppeteer';
+import * as nodemailer from 'nodemailer';
 
 import { Quotation } from './entities/quotation.entity';
 import { QuotationItem } from './entities/quotation-item.entity';
 import { QuotationPdf } from './entities/quotation-pdf.entity';
+import { QuotationEmail } from './entities/quotation-email.entity';
 
 import { Company } from '../companies/entities/company.entity';
 import { Customer } from '../customers/entities/customer.entity';
@@ -26,12 +28,24 @@ import {
   QuotationStatus,
 } from './dto/create-quotation.dto';
 import { UpdateQuotationDto } from './dto/update-quotation.dto';
+import { SendQuotationEmailDto } from './dto/send-quotation-email.dto';
 
 @Injectable()
 export class QuotationsService {
   // Puedes ajustar estos valores si cambian los impuestos
   private readonly IVA_RATE = 0.13;
   private readonly IT_RATE = 0.03;
+
+  // Transporter de correo (SMTP)
+  private readonly mailTransporter = nodemailer.createTransport({
+    host: process.env.SMTP_HOST,
+    port: Number(process.env.SMTP_PORT) || 587,
+    secure: process.env.SMTP_SECURE === 'true', // true si usas 465
+    auth: {
+      user: process.env.SMTP_USER,
+      pass: process.env.SMTP_PASS,
+    },
+  });
 
   constructor(
     @InjectRepository(Quotation)
@@ -46,6 +60,8 @@ export class QuotationsService {
     private readonly customerRepository: Repository<Customer>,
     @InjectRepository(User)
     private readonly userRepository: Repository<User>,
+    @InjectRepository(QuotationEmail)
+    private readonly quotationEmailRepository: Repository<QuotationEmail>,
   ) {}
 
   /**
@@ -261,7 +277,7 @@ export class QuotationsService {
     }
     if (updateQuotationDto.warranty !== undefined) {
       quotation.warranty = updateQuotationDto.warranty ?? null;
-       }
+    }
     if (updateQuotationDto.paymentTerms !== undefined) {
       quotation.paymentTerms = updateQuotationDto.paymentTerms ?? null;
     }
@@ -293,6 +309,13 @@ export class QuotationsService {
       return num.toFixed(2);
     };
 
+    // Cantidad siempre como entero (sin .00)
+    const formatQuantity = (value: string | number) => {
+      const num = typeof value === 'string' ? Number(value) : value;
+      if (isNaN(num)) return '';
+      return Math.round(num).toString();
+    };
+
     const issueDate = quotation.issueDate ?? '';
     const dueDate = quotation.dueDate ?? '';
 
@@ -302,13 +325,16 @@ export class QuotationsService {
       <tr>
         <td>${index + 1}</td>
         <td>${item.itemDescription}</td>
-        <td style="text-align:right;">${item.quantity}</td>
-        <td style="text-align:right;">${formatMoney(item.saleUnit)}</td>
-        <td style="text-align:right;">${formatMoney(item.totalSale)}</td>
+        <td class="text-right">${formatQuantity(item.quantity)}</td>
+        <td class="text-right">${formatMoney(item.saleUnit)}</td>
+        <td class="text-right">${formatMoney(item.totalSale)}</td>
       </tr>
     `,
       )
       .join('');
+
+    // Logo desde URL pública
+    const logoSrc = 'https://innova-website-frontend.vercel.app/images/logo4.png';
 
     return `
     <!DOCTYPE html>
@@ -324,29 +350,62 @@ export class QuotationsService {
         body {
           margin: 20px;
           font-size: 12px;
+          color: #0f172a;
+          background: #ffffff;
         }
         .header {
           display: flex;
           justify-content: space-between;
+          align-items: flex-start;
           margin-bottom: 16px;
+          padding-bottom: 8px;
+          border-bottom: 2px solid #0ea5e9;
         }
         .company-info {
+          display: flex;
+          gap: 10px;
           font-size: 12px;
+        }
+        .logo-wrapper {
+          width: 100px;
+          height: 100px;
+        }
+        .logo-wrapper img {
+          max-width: 100%;
+          max-height: 100%;
+          display: block;
+        }
+        .company-text {
+          display: flex;
+          flex-direction: column;
         }
         .company-name {
           font-size: 16px;
           font-weight: bold;
+          color: #0f172a;
+        }
+        .company-line {
+          color: #4b5563;
+          font-size: 11px;
         }
         .doc-title {
           font-size: 18px;
           font-weight: bold;
           text-align: right;
+          color: #0369a1;
+        }
+        .doc-sub {
+          font-size: 12px;
+          margin-top: 2px;
         }
         .section-title {
           font-weight: bold;
           margin-top: 12px;
           margin-bottom: 4px;
           font-size: 13px;
+          color: #0369a1;
+          padding-left: 6px;
+          border-left: 3px solid #0ea5e9;
         }
         table {
           width: 100%;
@@ -354,11 +413,12 @@ export class QuotationsService {
           margin-top: 8px;
         }
         th, td {
-          border: 1px solid #444;
+          border: 1px solid #cbd5f5;
           padding: 4px 6px;
         }
         th {
-          background-color: #f0f0f0;
+          background-color: #e0f2fe;
+          color: #0f172a;
         }
         .text-right {
           text-align: right;
@@ -371,6 +431,11 @@ export class QuotationsService {
         .totals td {
           border: none;
           padding: 2px 4px;
+          font-size: 12px;
+        }
+        .totals tr:last-child td {
+          border-top: 1px solid #94a3b8;
+          font-weight: bold;
         }
         .footer-section {
           margin-top: 14px;
@@ -380,23 +445,29 @@ export class QuotationsService {
           margin-top: 20px;
           text-align: center;
           font-weight: bold;
+          color: #0369a1;
         }
       </style>
     </head>
     <body>
       <div class="header">
         <div class="company-info">
-          <div class="company-name">${company?.name ?? ''}</div>
-          <div>${company?.address ?? ''}</div>
-          <div>Tel: ${company?.phone ?? ''}</div>
-          <div>Email: ${company?.email ?? ''}</div>
-          <div>NIT: ${company?.nit ?? ''}</div>
+          <div class="logo-wrapper">
+            <img src="${logoSrc}" alt="Logo" />
+          </div>
+          <div class="company-text">
+            <div class="company-name">${company?.name ?? ''}</div>
+            <div class="company-line">${company?.address ?? ''}</div>
+            <div class="company-line">Tel: ${company?.phone ?? ''}</div>
+            <div class="company-line">Email: ${company?.email ?? ''}</div>
+            <div class="company-line">NIT: ${company?.nit ?? ''}</div>
+          </div>
         </div>
         <div class="doc-title">
-          PROFORMA<br/>
-          <span style="font-size: 12px;">Nº ${quotation.number}</span><br/>
-          <span style="font-size: 12px;">Fecha: ${issueDate}</span><br/>
-          <span style="font-size: 12px;">Vencimiento: ${dueDate || '-'}</span>
+          PROFORMA
+          <div class="doc-sub">Nº ${quotation.number}</div>
+          <div class="doc-sub">Fecha: ${issueDate}</div>
+          <div class="doc-sub">Vencimiento: ${dueDate || '-'}</div>
         </div>
       </div>
 
@@ -538,5 +609,83 @@ export class QuotationsService {
     });
 
     return this.quotationPdfRepository.save(record);
+  }
+
+  /**
+   * Envía la proforma por correo, adjuntando el PDF generado.
+   * Registra el envío en quotation_emails.
+   */
+    async sendQuotationByEmail(
+    id: string,
+    dto: SendQuotationEmailDto,
+    sentByUserId?: string,
+  ): Promise<QuotationEmail> {
+    // 1) Buscar la proforma
+    const quotation = await this.findOne(id);
+
+    // 2) Generar el PDF en memoria
+    const pdfBuffer = await this.generatePdfBuffer(id);
+
+    // 3) Cuerpo elegante / profesional por defecto
+    const defaultBody = `
+Estimado(a) ${quotation.customer?.name ?? 'cliente'},
+
+Es un gusto saludarle. Adjuntamos la Proforma N° ${quotation.number}, correspondiente a la cotización de nuestros servicios/productos.
+
+Datos principales de la proforma:
+- Fecha de emisión: ${quotation.issueDate ?? '-'}
+- Fecha de vencimiento: ${quotation.dueDate ?? '-'}
+- Monto total: ${quotation.totalAmount} ${quotation.currency ?? ''}
+
+Si tiene alguna consulta, requiere aclaraciones adicionales o desea ajustar algún detalle de la propuesta, no dude en responder a este correo. Estaremos encantados de atenderle.
+
+Atentamente,
+
+${quotation.company?.name ?? 'INNOVA Ingeniería y Tecnología'}
+${quotation.company?.phone ? 'Tel: ' + quotation.company.phone : ''}
+${quotation.company?.email ? 'Email: ' + quotation.company.email : ''}
+    `.trim();
+
+    // Si el frontend manda body, se respeta; si no, usamos el default
+    const bodyText =
+      dto.body && dto.body.trim().length > 0
+        ? dto.body.trim()
+        : defaultBody;
+
+    // 4) Intentar enviar el correo
+    let status: 'success' | 'error' = 'success';
+    let errorDetail: string | null = null;
+
+    try {
+      await this.mailTransporter.sendMail({
+        from: process.env.SMTP_FROM || '"Innova" <no-reply@innova.test>',
+        to: dto.toEmail,
+        subject: dto.subject,
+        text: bodyText,
+        attachments: [
+          {
+            filename: `Proforma-${quotation.number}.pdf`,
+            content: pdfBuffer,
+          },
+        ],
+      });
+    } catch (error: any) {
+      status = 'error';
+      errorDetail = error?.message || 'Unknown error sending email';
+    }
+
+    // 5) Registrar en quotation_emails
+    const emailRecord = this.quotationEmailRepository.create({
+      quotation,
+      quotationId: quotation.id,
+      toEmail: dto.toEmail,
+      subject: dto.subject,
+      bodyPreview: bodyText.slice(0, 500),
+      sentByUserId: sentByUserId ?? null,
+      status,
+      errorDetail,
+    });
+
+    return this.quotationEmailRepository.save(emailRecord);
   }
 }
