@@ -45,6 +45,11 @@ $ npm run start:dev
 $ npm run start:prod
 ```
 
+## Swagger
+
+- UI disponible en `http://localhost:3001/api/docs` (ajusta `PORT` o `PATH_SUBDOMAIN` si usas otros valores).
+- Autenticación JWT: primero haz `POST /auth/login` y luego pulsa **Authorize** con `Bearer <token>`.
+
 ## Run tests
 
 ```bash

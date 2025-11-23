@@ -9,6 +9,7 @@ import {
   UpdateDateColumn,
   JoinColumn,
 } from 'typeorm';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Company } from '../../companies/entities/company.entity';
 import { Customer } from '../../customers/entities/customer.entity';
 import { User } from '../../users/entities/user.entity';
@@ -18,15 +19,18 @@ import { QuotationEmail } from './quotation-email.entity';
 
 @Entity('quotations')
 export class Quotation {
+  @ApiProperty({ description: 'Identificador de la proforma' })
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
+  @ApiProperty({ type: () => Company, description: 'Empresa asociada' })
   @ManyToOne(() => Company, (company) => company.quotations, {
     nullable: false,
   })
   @JoinColumn({ name: 'company_id' })
   company: Company;
 
+  @ApiProperty({ description: 'ID de la empresa' })
   @Column({
     type: 'uuid',
     name: 'company_id',
@@ -34,12 +38,14 @@ export class Quotation {
   })
   companyId: string;
 
+  @ApiProperty({ type: () => Customer, description: 'Cliente asociado' })
   @ManyToOne(() => Customer, (customer) => customer.quotations, {
     nullable: false,
   })
   @JoinColumn({ name: 'customer_id' })
   customer: Customer;
 
+  @ApiProperty({ description: 'ID del cliente' })
   @Column({
     type: 'uuid',
     name: 'customer_id',
@@ -47,10 +53,12 @@ export class Quotation {
   })
   customerId: string;
 
+  @ApiProperty({ type: () => User, description: 'Usuario que crea la proforma' })
   @ManyToOne(() => User, (user) => user.quotations, { nullable: false })
   @JoinColumn({ name: 'user_id' })
   user: User;
 
+  @ApiProperty({ description: 'ID del usuario' })
   @Column({
     type: 'uuid',
     name: 'user_id',
@@ -58,6 +66,7 @@ export class Quotation {
   })
   userId: string;
 
+  @ApiProperty({ description: 'Numero de la proforma o cotizacion' })
   @Column({
     type: 'varchar',
     length: 50,
@@ -66,6 +75,7 @@ export class Quotation {
   })
   number: string;
 
+  @ApiProperty({ description: 'Fecha de emision (YYYY-MM-DD)', type: String })
   @Column({
     type: 'date',
     name: 'issue_date',
@@ -74,6 +84,10 @@ export class Quotation {
   })
   issueDate: string; // o Date, como prefieras manejarlo
 
+  @ApiPropertyOptional({
+    description: 'Fecha de vencimiento (YYYY-MM-DD)',
+    type: String,
+  })
   @Column({
     type: 'date',
     name: 'due_date',
@@ -82,6 +96,7 @@ export class Quotation {
   })
   dueDate: string | null;
 
+  @ApiProperty({ description: 'Moneda de la proforma', default: 'BOB' })
   @Column({
     type: 'varchar',
     length: 10,
@@ -92,6 +107,10 @@ export class Quotation {
   currency: string;
 
   // Totales de venta
+  @ApiProperty({
+    description: 'Subtotal de venta (suma de items)',
+    type: String,
+  })
   @Column({
     type: 'numeric',
     precision: 14,
@@ -102,6 +121,7 @@ export class Quotation {
   })
   subtotalAmount: string;
 
+  @ApiProperty({ description: 'Descuento total aplicado', type: String })
   @Column({
     type: 'numeric',
     precision: 14,
@@ -112,6 +132,7 @@ export class Quotation {
   })
   discountAmount: string;
 
+  @ApiProperty({ description: 'Monto de IVA', type: String })
   @Column({
     type: 'numeric',
     precision: 14,
@@ -122,6 +143,7 @@ export class Quotation {
   })
   taxIvaAmount: string;
 
+  @ApiProperty({ description: 'Monto de IT', type: String })
   @Column({
     type: 'numeric',
     precision: 14,
@@ -132,6 +154,7 @@ export class Quotation {
   })
   taxItAmount: string;
 
+  @ApiProperty({ description: 'Total final de la proforma', type: String })
   @Column({
     type: 'numeric',
     precision: 14,
@@ -143,6 +166,7 @@ export class Quotation {
   totalAmount: string;
 
   // Totales de costo / ganancias
+  @ApiProperty({ description: 'Costo total del proyecto', type: String })
   @Column({
     type: 'numeric',
     precision: 14,
@@ -153,6 +177,7 @@ export class Quotation {
   })
   totalCost: string;
 
+  @ApiProperty({ description: 'Ganancia bruta', type: String })
   @Column({
     type: 'numeric',
     precision: 14,
@@ -163,6 +188,7 @@ export class Quotation {
   })
   grossProfit: string;
 
+  @ApiProperty({ description: 'Ganancia neta', type: String })
   @Column({
     type: 'numeric',
     precision: 14,
@@ -173,6 +199,10 @@ export class Quotation {
   })
   netProfit: string;
 
+  @ApiPropertyOptional({
+    description: 'Margen global del proyecto (opcional)',
+    type: String,
+  })
   @Column({
     type: 'numeric',
     precision: 6,
@@ -183,6 +213,10 @@ export class Quotation {
   })
   globalMarginPercent: string | null;
 
+  @ApiProperty({
+    description: 'Estado de la proforma (draft, sent, accepted, rejected)',
+    default: 'draft',
+  })
   @Column({
     type: 'varchar',
     length: 20,
@@ -192,6 +226,7 @@ export class Quotation {
   })
   status: string; // draft, sent, accepted, rejected, etc.
 
+  @ApiPropertyOptional({ description: 'Observaciones internas o visibles' })
   @Column({
     type: 'text',
     nullable: true,
@@ -199,6 +234,7 @@ export class Quotation {
   })
   notes: string | null;
 
+  @ApiPropertyOptional({ description: 'Condiciones de garantia' })
   @Column({
     type: 'text',
     nullable: true,
@@ -206,6 +242,7 @@ export class Quotation {
   })
   warranty: string | null;
 
+  @ApiPropertyOptional({ description: 'Forma o condiciones de pago' })
   @Column({
     type: 'text',
     name: 'payment_terms',
@@ -214,6 +251,7 @@ export class Quotation {
   })
   paymentTerms: string | null;
 
+  @ApiPropertyOptional({ description: 'Lugar de entrega' })
   @Column({
     type: 'text',
     name: 'delivery_place',
@@ -222,6 +260,7 @@ export class Quotation {
   })
   deliveryPlace: string | null;
 
+  @ApiProperty({ description: 'Fecha de creacion', type: String })
   @CreateDateColumn({
     type: 'timestamptz',
     default: () => 'CURRENT_TIMESTAMP',
@@ -229,6 +268,7 @@ export class Quotation {
   })
   createdAt: Date;
 
+  @ApiProperty({ description: 'Fecha de actualizacion', type: String })
   @UpdateDateColumn({
     type: 'timestamptz',
     default: () => 'CURRENT_TIMESTAMP',
@@ -236,14 +276,23 @@ export class Quotation {
   })
   updatedAt: Date;
 
+  @ApiProperty({
+    type: () => [QuotationItem],
+    description: 'Items de la proforma',
+  })
   @OneToMany(() => QuotationItem, (item) => item.quotation, {
     cascade: true,
   })
   items: QuotationItem[];
 
+  @ApiProperty({ type: () => [QuotationPdf], description: 'PDFs generados' })
   @OneToMany(() => QuotationPdf, (pdf) => pdf.quotation)
   pdfFiles: QuotationPdf[];
 
+  @ApiProperty({
+    type: () => [QuotationEmail],
+    description: 'Correos enviados',
+  })
   @OneToMany(() => QuotationEmail, (email) => email.quotation)
   emails: QuotationEmail[];
 }

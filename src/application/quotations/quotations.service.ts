@@ -68,8 +68,12 @@ export class QuotationsService {
    * Crea una proforma (quotation) con sus items,
    * calculando costos, márgenes, impuestos y ganancias.
    */
-  async create(createQuotationDto: CreateQuotationDto): Promise<Quotation> {
-    const { companyId, customerId, userId, items } = createQuotationDto;
+  async create(
+    createQuotationDto: CreateQuotationDto,
+    userIdFromToken: string,
+  ): Promise<Quotation> {
+    const { companyId, customerId, items } = createQuotationDto;
+    const providedNumber = createQuotationDto.number?.trim();
 
     if (!items || items.length === 0) {
       throw new BadRequestException('Quotation must have at least one item');
@@ -88,13 +92,14 @@ export class QuotationsService {
       throw new NotFoundException(`Customer with id "${customerId}" not found`);
     }
 
-    // Usuario creador (si lo mandas explícitamente)
-    let user: User | null = null;
-    if (userId) {
-      user = await this.userRepository.findOne({ where: { id: userId } });
-      if (!user) {
-        throw new NotFoundException(`User with id "${userId}" not found`);
-      }
+    // Usuario creador (obligatorio ahora, viene del token)
+    const user = await this.userRepository.findOne({
+      where: { id: userIdFromToken },
+    });
+    if (!user) {
+      throw new NotFoundException(
+        `User with id "${userIdFromToken}" not found`,
+      );
     }
 
     // Cálculos de items
@@ -178,11 +183,16 @@ export class QuotationsService {
         ? createQuotationDto.status
         : QuotationStatus.DRAFT;
 
+    const quotationNumber =
+      providedNumber && providedNumber.length > 0
+        ? providedNumber
+        : await this.generateNextNumber(companyId);
+
     const quotationPartial: DeepPartial<Quotation> = {
       companyId,
       customerId,
       userId: user ? user.id : undefined,
-      number: createQuotationDto.number,
+      number: quotationNumber,
       issueDate: createQuotationDto.issueDate,
       dueDate: createQuotationDto.dueDate ?? null,
       currency: createQuotationDto.currency,
@@ -208,6 +218,33 @@ export class QuotationsService {
 
     const quotation = this.quotationRepository.create(quotationPartial);
     return this.quotationRepository.save(quotation);
+  }
+
+  /**
+   * Genera el siguiente número incremental por empresa.
+   * - Si hay un número previo, incrementa el último bloque numérico conservando padding.
+   * - Si no hay registros previos, arranca en Q-0001.
+   */
+  private async generateNextNumber(companyId: string): Promise<string> {
+    const lastQuotation = await this.quotationRepository.findOne({
+      where: { companyId },
+      order: { createdAt: 'DESC' },
+      select: ['id', 'number', 'createdAt'],
+    });
+
+    if (!lastQuotation || !lastQuotation.number) {
+      return 'Q-0001';
+    }
+
+    const match = lastQuotation.number.match(/(\d+)(?!.*\d)/); // último bloque numérico
+    if (!match) {
+      return `${lastQuotation.number}-1`;
+    }
+
+    const nextNumeric = (Number(match[1]) + 1).toString();
+    const padded = nextNumeric.padStart(match[1].length, '0');
+
+    return lastQuotation.number.replace(/(\d+)(?!.*\d)/, padded);
   }
 
   async findAll(): Promise<Quotation[]> {

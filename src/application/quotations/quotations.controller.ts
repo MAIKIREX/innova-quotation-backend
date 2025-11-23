@@ -9,36 +9,74 @@ import {
   Patch,
   Post,
   Res,
+  Req,
+  UseGuards,
 } from '@nestjs/common';
-import { Response } from 'express';
+import { Request, Response } from 'express';
+
+import { AuthGuard } from '@nestjs/passport';
+import { Payload } from 'src/core/auth/models/payload.model';
+import {
+  ApiBearerAuth,
+  ApiCreatedResponse,
+  ApiOkResponse,
+  ApiOperation,
+  ApiTags,
+} from '@nestjs/swagger';
 
 import { QuotationsService } from './quotations.service';
 import { CreateQuotationDto } from './dto/create-quotation.dto';
 import { UpdateQuotationDto } from './dto/update-quotation.dto';
 import { SendQuotationEmailDto } from './dto/send-quotation-email.dto';
+import { Quotation } from './entities/quotation.entity';
+import { QuotationPdf } from './entities/quotation-pdf.entity';
+import { QuotationEmail } from './entities/quotation-email.entity';
 
 @Controller('quotations')
+@ApiTags('quotations')
 export class QuotationsController {
   constructor(private readonly quotationsService: QuotationsService) {}
 
+  @UseGuards(AuthGuard('jwt'))
   @Post()
-  create(@Body() createQuotationDto: CreateQuotationDto) {
-    // Más adelante puedes tomar el userId del token (req.user.sub) y
-    // sobreescribir createQuotationDto.userId si lo deseas.
-    return this.quotationsService.create(createQuotationDto);
+  @ApiBearerAuth('jwt')
+  @ApiOperation({ summary: 'Crear proforma y asociarla al usuario del token' })
+  @ApiCreatedResponse({ description: 'Proforma creada', type: Quotation })
+  async create(
+    @Body() createQuotationDto: CreateQuotationDto,
+    @Req() req: Request & { user: Payload },
+  ) {
+    const userId = req.user.sub; // 🔹 viene del token JWT
+
+    const quotation = await this.quotationsService.create(
+      createQuotationDto,
+      userId,
+    );
+
+    return {
+      ok: true,
+      data: quotation,
+    };
   }
 
+
   @Get()
+  @ApiOperation({ summary: 'Listar proformas' })
+  @ApiOkResponse({ description: 'Listado de proformas', type: [Quotation] })
   findAll() {
     return this.quotationsService.findAll();
   }
 
   @Get(':id')
+  @ApiOperation({ summary: 'Obtener proforma por ID' })
+  @ApiOkResponse({ description: 'Proforma encontrada', type: Quotation })
   findOne(@Param('id', new ParseUUIDPipe()) id: string) {
     return this.quotationsService.findOne(id);
   }
 
   @Patch(':id')
+  @ApiOperation({ summary: 'Actualizar proforma' })
+  @ApiOkResponse({ description: 'Proforma actualizada', type: Quotation })
   update(
     @Param('id', new ParseUUIDPipe()) id: string,
     @Body() updateQuotationDto: UpdateQuotationDto,
@@ -47,6 +85,8 @@ export class QuotationsController {
   }
 
   @Delete(':id')
+  @ApiOperation({ summary: 'Eliminar proforma' })
+  @ApiOkResponse({ description: 'Proforma eliminada' })
   remove(@Param('id', new ParseUUIDPipe()) id: string) {
     return this.quotationsService.remove(id);
   }
@@ -56,6 +96,11 @@ export class QuotationsController {
    * GET /quotations/:id/pdf
    */
   @Get(':id/pdf')
+  @ApiOperation({ summary: 'Generar y devolver PDF en memoria' })
+  @ApiOkResponse({
+    description: 'PDF generado',
+    content: { 'application/pdf': { schema: { type: 'string', format: 'binary' } } },
+  })
   async getPdf(
     @Param('id', new ParseUUIDPipe()) id: string,
     @Res() res: Response,
@@ -76,6 +121,8 @@ export class QuotationsController {
    * POST /quotations/:id/pdf
    */
   @Post(':id/pdf')
+  @ApiOperation({ summary: 'Generar PDF, guardarlo en disco y registrar metadata' })
+  @ApiOkResponse({ description: 'PDF generado y guardado', type: QuotationPdf })
   async generateAndSavePdf(
     @Param('id', new ParseUUIDPipe()) id: string,
   ) {
@@ -102,6 +149,8 @@ export class QuotationsController {
    * }
    */
   @Post(':id/send-email')
+  @ApiOperation({ summary: 'Enviar la proforma por correo con PDF adjunto' })
+  @ApiOkResponse({ description: 'Envio registrado', type: QuotationEmail })
   async sendEmail(
     @Param('id', new ParseUUIDPipe()) id: string,
     @Body() dto: SendQuotationEmailDto,

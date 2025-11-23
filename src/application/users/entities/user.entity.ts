@@ -13,6 +13,7 @@ import {
 } from 'typeorm';
 import * as bcrypt from 'bcrypt';
 import { Exclude } from 'class-transformer';
+import { ApiProperty } from '@nestjs/swagger';
 
 import { Profile } from './profile.entity';
 import { Role } from '../../../core/auth/models/roles.model';
@@ -20,9 +21,11 @@ import { Quotation } from '../../quotations/entities/quotation.entity';
 
 @Entity('users')
 export class User {
+  @ApiProperty({ description: 'Identificador unico del usuario' })
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
+  @ApiProperty({ description: 'Correo electronico de la cuenta' })
   @Column({
     type: 'varchar',
     length: 255,
@@ -32,6 +35,10 @@ export class User {
   })
   email: string;
 
+  @ApiProperty({
+    description: 'Contrasena de la cuenta',
+    writeOnly: true,
+  })
   @Exclude()
   @Column({
     type: 'varchar',
@@ -42,6 +49,7 @@ export class User {
   })
   password: string;
 
+  @ApiProperty({ description: 'Rol de la cuenta', default: Role.USER })
   @Column({
     type: 'varchar',
     length: 255,
@@ -51,6 +59,7 @@ export class User {
   })
   role: string;
 
+  @ApiProperty({ description: 'Fecha de creacion', type: String })
   @CreateDateColumn({
     type: 'timestamptz',
     default: () => 'CURRENT_TIMESTAMP',
@@ -58,6 +67,7 @@ export class User {
   })
   createdAt: Date;
 
+  @ApiProperty({ description: 'Fecha de actualizacion', type: String })
   @UpdateDateColumn({
     type: 'timestamptz',
     default: () => 'CURRENT_TIMESTAMP',
@@ -65,11 +75,13 @@ export class User {
   })
   updatedAt: Date;
 
+  @ApiProperty({ type: () => Profile, description: 'Perfil del usuario' })
   @OneToOne(() => Profile, { cascade: true, nullable: false })
   @JoinColumn({ name: 'perfil_id' })
   profile: Profile;
 
   // 🔹 Relación con las cotizaciones (quotations)
+  @ApiProperty({ type: () => [Quotation], description: 'Cotizaciones del usuario' })
   @OneToMany(() => Quotation, (quotation) => quotation.user)
   quotations: Quotation[];
 

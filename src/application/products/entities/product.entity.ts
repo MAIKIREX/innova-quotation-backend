@@ -7,13 +7,16 @@ import {
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { QuotationItem } from '../../quotations/entities/quotation-item.entity';
 
 @Entity('products')
 export class Product {
+  @ApiProperty({ description: 'Identificador unico del producto' })
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
+  @ApiProperty({ description: 'Nombre del producto' })
   @Column({
     type: 'varchar',
     length: 200,
@@ -22,6 +25,7 @@ export class Product {
   })
   name: string;
 
+  @ApiPropertyOptional({ description: 'Descripcion del producto' })
   @Column({
     type: 'text',
     nullable: true,
@@ -29,6 +33,7 @@ export class Product {
   })
   description: string | null;
 
+  @ApiPropertyOptional({ description: 'Unidad de medida (unidad, m, kg, etc)' })
   @Column({
     type: 'varchar',
     length: 50,
@@ -37,6 +42,10 @@ export class Product {
   })
   unit: string | null;
 
+  @ApiPropertyOptional({
+    description: 'Costo de referencia actual',
+    type: String,
+  })
   @Column({
     type: 'numeric',
     precision: 14,
@@ -47,6 +56,10 @@ export class Product {
   })
   costReference: string | null;
 
+  @ApiPropertyOptional({
+    description: 'Precio de venta sugerido actual',
+    type: String,
+  })
   @Column({
     type: 'numeric',
     precision: 14,
@@ -57,6 +70,7 @@ export class Product {
   })
   priceReference: string | null;
 
+  @ApiProperty({ description: 'Indica si el producto esta activo' })
   @Column({
     type: 'boolean',
     default: true,
@@ -64,6 +78,7 @@ export class Product {
   })
   active: boolean;
 
+  @ApiProperty({ description: 'Fecha de creacion', type: String })
   @CreateDateColumn({
     type: 'timestamptz',
     default: () => 'CURRENT_TIMESTAMP',
@@ -71,6 +86,7 @@ export class Product {
   })
   createdAt: Date;
 
+  @ApiProperty({ description: 'Fecha de actualizacion', type: String })
   @UpdateDateColumn({
     type: 'timestamptz',
     default: () => 'CURRENT_TIMESTAMP',
@@ -78,6 +94,10 @@ export class Product {
   })
   updatedAt: Date;
 
+  @ApiProperty({
+    type: () => [QuotationItem],
+    description: 'Items de cotizacion asociados',
+  })
   @OneToMany(() => QuotationItem, (item) => item.product)
   quotationItems: QuotationItem[];
 }

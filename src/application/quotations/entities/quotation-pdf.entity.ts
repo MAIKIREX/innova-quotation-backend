@@ -7,13 +7,16 @@ import {
   ManyToOne,
   PrimaryGeneratedColumn,
 } from 'typeorm';
+import { ApiProperty } from '@nestjs/swagger';
 import { Quotation } from './quotation.entity';
 
 @Entity('quotation_pdfs')
 export class QuotationPdf {
+  @ApiProperty({ description: 'Identificador del PDF' })
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
+  @ApiProperty({ type: () => Quotation, description: 'Proforma asociada' })
   @ManyToOne(() => Quotation, (quotation) => quotation.pdfFiles, {
     onDelete: 'CASCADE',
     nullable: false,
@@ -21,6 +24,7 @@ export class QuotationPdf {
   @JoinColumn({ name: 'quotation_id' })
   quotation: Quotation;
 
+  @ApiProperty({ description: 'ID de la proforma' })
   @Column({
     type: 'uuid',
     name: 'quotation_id',
@@ -28,6 +32,7 @@ export class QuotationPdf {
   })
   quotationId: string;
 
+  @ApiProperty({ description: 'Ruta o URL del PDF generado' })
   @Column({
     type: 'text',
     name: 'file_path',
@@ -36,6 +41,7 @@ export class QuotationPdf {
   })
   filePath: string;
 
+  @ApiProperty({ description: 'Fecha de creacion', type: String })
   @CreateDateColumn({
     type: 'timestamptz',
     default: () => 'CURRENT_TIMESTAMP',

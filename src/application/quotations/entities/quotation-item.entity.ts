@@ -8,14 +8,17 @@ import {
   UpdateDateColumn,
   JoinColumn,
 } from 'typeorm';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Quotation } from './quotation.entity';
 import { Product } from '../../products/entities/product.entity';
 
 @Entity('quotation_items')
 export class QuotationItem {
+  @ApiProperty({ description: 'Identificador del item' })
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
+  @ApiProperty({ type: () => Quotation, description: 'Proforma asociada' })
   @ManyToOne(() => Quotation, (quotation) => quotation.items, {
     onDelete: 'CASCADE',
     nullable: false,
@@ -23,6 +26,7 @@ export class QuotationItem {
   @JoinColumn({ name: 'quotation_id' })
   quotation: Quotation;
 
+  @ApiProperty({ description: 'ID de la proforma' })
   @Column({
     type: 'uuid',
     name: 'quotation_id',
@@ -30,12 +34,14 @@ export class QuotationItem {
   })
   quotationId: string;
 
+  @ApiPropertyOptional({ type: () => Product, description: 'Producto asociado' })
   @ManyToOne(() => Product, (product) => product.quotationItems, {
     nullable: true,
   })
   @JoinColumn({ name: 'product_id' })
   product: Product | null;
 
+  @ApiPropertyOptional({ description: 'ID del producto' })
   @Column({
     type: 'uuid',
     name: 'product_id',
@@ -43,6 +49,7 @@ export class QuotationItem {
   })
   productId: string | null;
 
+  @ApiProperty({ description: 'Descripcion visible del item' })
   @Column({
     type: 'text',
     name: 'item_description',
@@ -51,6 +58,7 @@ export class QuotationItem {
   })
   itemDescription: string;
 
+  @ApiProperty({ description: 'Cantidad del item', type: String })
   @Column({
     type: 'numeric',
     precision: 14,
@@ -61,6 +69,7 @@ export class QuotationItem {
   quantity: string;
 
   // Costos internos
+  @ApiProperty({ description: 'Costo unitario del item', type: String })
   @Column({
     type: 'numeric',
     precision: 14,
@@ -71,6 +80,7 @@ export class QuotationItem {
   })
   costUnit: string;
 
+  @ApiProperty({ description: 'Porcentaje de margen aplicado', type: String })
   @Column({
     type: 'numeric',
     precision: 6,
@@ -81,6 +91,7 @@ export class QuotationItem {
   })
   marginPercent: string;
 
+  @ApiProperty({ description: 'Monto de margen por unidad', type: String })
   @Column({
     type: 'numeric',
     precision: 14,
@@ -92,6 +103,7 @@ export class QuotationItem {
   marginAmount: string;
 
   // Precio de venta y totales
+  @ApiProperty({ description: 'Precio de venta unitario', type: String })
   @Column({
     type: 'numeric',
     precision: 14,
@@ -102,6 +114,7 @@ export class QuotationItem {
   })
   saleUnit: string;
 
+  @ApiProperty({ description: 'Costo total de la linea', type: String })
   @Column({
     type: 'numeric',
     precision: 14,
@@ -112,6 +125,7 @@ export class QuotationItem {
   })
   totalCost: string;
 
+  @ApiProperty({ description: 'Venta total de la linea', type: String })
   @Column({
     type: 'numeric',
     precision: 14,
@@ -122,6 +136,7 @@ export class QuotationItem {
   })
   totalSale: string;
 
+  @ApiProperty({ description: 'Orden de la linea en la proforma' })
   @Column({
     type: 'int',
     default: 1,
@@ -129,6 +144,7 @@ export class QuotationItem {
   })
   order: number;
 
+  @ApiProperty({ description: 'Fecha de creacion', type: String })
   @CreateDateColumn({
     type: 'timestamptz',
     default: () => 'CURRENT_TIMESTAMP',
@@ -136,6 +152,7 @@ export class QuotationItem {
   })
   createdAt: Date;
 
+  @ApiProperty({ description: 'Fecha de actualizacion', type: String })
   @UpdateDateColumn({
     type: 'timestamptz',
     default: () => 'CURRENT_TIMESTAMP',
